@@ -1,0 +1,115 @@
+// Forge loader part (Forge 47.x = Minecraft 1.20.1): @Mod class (jp.masa.signalcontrollermod.forge), META-INF/mods.toml
+// and the jar forge/build/libs/SignalControllerMod-forge-1201-<version>.jar (common classes shadowed in, remapped to SRG).
+// No mixins / access wideners: nothing in this jar needs a refmap.
+plugins {
+	id 'com.github.johnrengelman.shadow'
+}
+
+architectury {
+	platformSetupLoomIde()
+	forge()
+}
+
+base {
+	archivesName = "${rootProject.archives_base_name}-forge-1201"
+}
+
+configurations {
+	common
+	shadowCommon // common classes / resources go into this jar
+	compileClasspath.extendsFrom common
+	runtimeClasspath.extendsFrom common
+	developmentForge.extendsFrom common
+}
+
+
+def rtmForgeJar = rootProject.scmRtmFile('rtmForgeJar', rootProject.rtm_forge_jar)
+def rtmDir = rootProject.scmRtmDir()
+
+def kffNestedJars() {
+	def all = configurations.detachedConfiguration(dependencies.create("thedarkcolour:kotlinforforge:${rootProject.kotlin_for_forge_version}")).resolve().find { it.name.endsWith("-all.jar") }
+	def dir = layout.buildDirectory.dir("kff").get().asFile
+	copy {
+		from(zipTree(all)) { include "META-INF/jarjar/*.jar" }
+		into dir
+		eachFile { it.path = it.name }
+		includeEmptyDirs = false
+	}
+	return fileTree(dir) { include "*.jar" }.files
+}
+
+repositories {
+	// RTMR's script libraries as Forge GAMELIBRARY jars (made by RTMR's forge/build.gradle): dev runs only
+	maven {
+		url new File(rtmDir, 'forge/build/gamelib-repo')
+		content { includeVersionByRegex(".*", ".*-gamelib", ".*") }
+	}
+	// Kotlin for Forge (RTMR's runtime, dev runs only)
+	maven {
+		url "https://thedarkcolour.github.io/KotlinForForge/"
+		content { includeGroup "thedarkcolour" }
+	}
+}
+
+dependencies {
+	forge "net.minecraftforge:forge:${rootProject.minecraft_version}-${rootProject.forge_version}"
+	modApi "dev.architectury:architectury-forge:${rootProject.architectury_version}"
+
+	common(project(path: ':common', configuration: 'namedElements')) { transitive false }
+	shadowCommon(project(path: ':common', configuration: 'transformProductionForge')) { transitive false }
+
+	// RealTrainMod:Reborn (mod id "rtm"; not bundled). Dev runs (local runtime: no dependency of the published jar): RTMR
+	// and the runtime its jar-in-jar brings in a game (not unpacked in dev runs), as in RTMR's own forge/build.gradle
+	modCompileOnly files(rtmForgeJar)
+	modLocalRuntime files(rtmForgeJar)
+	modLocalRuntime "thedarkcolour:kotlinforforge:${rootProject.kotlin_for_forge_version}"
+	localRuntime files(provider { kffNestedJars() })
+	localRuntime "io.github.llamalad7:mixinextras-forge:0.3.5"
+	localRuntime "org.apache.groovy:groovy-gamelib:4.0.27"
+	localRuntime files(new File(rtmDir, 'rtm-nashorn/build/libs/rtm-nashorn-15.4.jar'))
+	localRuntime files(new File(rtmDir, 'rtm-sai/build/libs/rtm-sai-0.0.2.jar'))
+}
+
+processResources {
+	def version = project.version
+	inputs.property 'version', version
+
+	filesMatching('META-INF/mods.toml') {
+		expand 'version': version
+	}
+}
+
+shadowJar {
+	exclude 'fabric.mod.json'
+	exclude 'architectury.common.json'
+	configurations = [project.configurations.shadowCommon]
+	archiveClassifier = 'dev-shadow'
+	from(rootProject.file('LICENSE')) {
+		rename { "${it}_SignalControllerMod" }
+	}
+}
+
+remapJar {
+	inputFile.set shadowJar.archiveFile
+	dependsOn shadowJar
+	archiveClassifier = null
+}
+
+jar {
+	archiveClassifier = 'dev'
+	from(rootProject.file('LICENSE')) {
+		rename { "${it}_SignalControllerMod" }
+	}
+}
+
+sourcesJar {
+	def commonSources = project(':common').sourcesJar
+	dependsOn commonSources
+	from commonSources.archiveFile.map { zipTree(it) }
+}
+
+components.java {
+	withVariantsFromConfiguration(project.configurations.shadowRuntimeElements) {
+		skip()
+	}
+}

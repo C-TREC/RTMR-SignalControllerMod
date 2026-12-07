@@ -1,0 +1,18 @@
+// Loader independent part: all of SignalControllerMod. Loader-only things go through Architectury API or
+// RealTrainMod:Reborn's platform layer (tw.com.c_trec.rtmr.platform); the entrypoints are in fabric/ and forge/.
+architectury {
+	common(rootProject.enabled_platforms.split(','))
+}
+
+base {
+	archivesName = "${rootProject.archives_base_name}-common"
+}
+
+dependencies {
+	// fabric-loader only for @Environment (Architectury turns it into the loader's own annotation); no Fabric API here
+	modImplementation "net.fabricmc:fabric-loader:${rootProject.fabric_loader_version}"
+	modApi "dev.architectury:architectury:${rootProject.architectury_version}"
+
+	// RealTrainMod:Reborn's common jar (mod id "rtm"), compile only
+	modCompileOnly files(rootProject.scmRtmFile("rtmCommonJar", rootProject.rtm_common_jar))
+}

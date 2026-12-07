@@ -1,0 +1,1 @@
+{"parent":"minecraft:item/generated","textures":{"layer0":"signalcontrollermod:item/pos_setting_tool0"},"overrides":[{"predicate":{"signalcontrollermod:meta":1},"model":"signalcontrollermod:item/pos_setting_tool1"}]}

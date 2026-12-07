@@ -1,0 +1,86 @@
+// Fabric loader part: entrypoints (jp.masa.signalcontrollermod.fabric), fabric.mod.json and the jar
+// fabric/build/libs/SignalControllerMod-fabric-1201-<version>.jar (common classes shadowed in, remapped to intermediary).
+plugins {
+	id 'com.github.johnrengelman.shadow'
+}
+
+architectury {
+	platformSetupLoomIde()
+	fabric()
+}
+
+base {
+	archivesName = "${rootProject.archives_base_name}-fabric-1201"
+}
+
+configurations {
+	common
+	shadowCommon // common classes / resources go into this jar
+	compileClasspath.extendsFrom common
+	runtimeClasspath.extendsFrom common
+	developmentFabric.extendsFrom common
+}
+
+
+def rtmFabricJar = project.findProperty('rtmJar') ? rootProject.file(project.findProperty('rtmJar')) : rootProject.scmRtmFile('rtmFabricJar', rootProject.rtm_fabric_jar)
+def rtmDir = rootProject.scmRtmDir()
+
+dependencies {
+	modImplementation "net.fabricmc:fabric-loader:${rootProject.fabric_loader_version}"
+	modApi "net.fabricmc.fabric-api:fabric-api:${rootProject.fabric_api_version}"
+	modApi "dev.architectury:architectury-fabric:${rootProject.architectury_version}"
+
+	common(project(path: ':common', configuration: 'namedElements')) { transitive false }
+	shadowCommon(project(path: ':common', configuration: 'transformProductionFabric')) { transitive false }
+
+	// RealTrainMod:Reborn (mod id "rtm"; not bundled); its runtime needs Fabric Language Kotlin
+	modImplementation files(rtmFabricJar)
+	modRuntimeOnly "net.fabricmc:fabric-language-kotlin:${rootProject.fabric_kotlin_version}"
+	// RTMR's jar-in-jar libraries (pack JS / Groovy runtimes); dev runs need them on the class path
+	runtimeOnly files(new File(rtmDir, 'rtm-nashorn/build/libs/rtm-nashorn-15.4.jar'))
+	runtimeOnly files(new File(rtmDir, 'rtm-sai/build/libs/rtm-sai-0.0.2.jar'))
+	runtimeOnly "org.apache.groovy:groovy:4.0.27"
+}
+
+processResources {
+	def version = project.version
+	inputs.property 'version', version
+
+	filesMatching('fabric.mod.json') {
+		expand 'version': version
+	}
+}
+
+shadowJar {
+	exclude 'architectury.common.json'
+	configurations = [project.configurations.shadowCommon]
+	archiveClassifier = 'dev-shadow'
+	from(rootProject.file('LICENSE')) {
+		rename { "${it}_SignalControllerMod" }
+	}
+}
+
+remapJar {
+	inputFile.set shadowJar.archiveFile
+	dependsOn shadowJar
+	archiveClassifier = null
+}
+
+jar {
+	archiveClassifier = 'dev'
+	from(rootProject.file('LICENSE')) {
+		rename { "${it}_SignalControllerMod" }
+	}
+}
+
+sourcesJar {
+	def commonSources = project(':common').sourcesJar
+	dependsOn commonSources
+	from commonSources.archiveFile.map { zipTree(it) }
+}
+
+components.java {
+	withVariantsFromConfiguration(project.configurations.shadowRuntimeElements) {
+		skip()
+	}
+}

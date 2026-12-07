@@ -1,0 +1,43 @@
+modLoader = "javafml"
+loaderVersion = "[47,)"
+license = "GPL-3.0-only"
+issueTrackerURL = "https://github.com/C-TREC/RTMR-SignalControllerMod/issues"
+
+[[mods]]
+modId = "signalcontrollermod"
+version = "${version}"
+displayName = "SignalControllerMod"
+authors = "masa300 (SignalControllerMod)"
+credits = "C-TREC (Minecraft 1.20.1 port for RealTrainMod:Reborn)"
+displayURL = "https://github.com/C-TREC/RTMR-SignalControllerMod"
+description = '''
+SignalControllerMod (masa300, 1.7.10 v1.4.0) ported to Minecraft 1.20.1 (Forge) as an add-on of RealTrainMod:Reborn: block signal controller block (links RTM signal levels, redstone = stop) and the pos setting tool.
+'''
+
+[[dependencies.signalcontrollermod]]
+modId = "forge"
+mandatory = true
+versionRange = "[47,)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.signalcontrollermod]]
+modId = "minecraft"
+mandatory = true
+versionRange = "[1.20.1,1.20.2)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.signalcontrollermod]]
+modId = "architectury"
+mandatory = true
+versionRange = "[9.2.14,)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.signalcontrollermod]]
+modId = "rtm"
+mandatory = true
+versionRange = "[0.3.5-beta,)"
+ordering = "AFTER"
+side = "BOTH"

@@ -1,0 +1,70 @@
+// SignalControllerMod port, Minecraft 1.20.1, Architectury layout (build setup as RealTrainMod:Reborn
+// and its add-on RTMR:RealityCatenary):
+//   common/  all mod code + assets/data (Minecraft + Architectury API + RealTrainMod:Reborn's common jar)
+//   fabric/  Fabric entrypoints, fabric.mod.json, jar fabric/build/libs/SignalControllerMod-fabric-1201-<version>.jar
+//   forge/   @Mod class, META-INF/mods.toml, jar forge/build/libs/SignalControllerMod-forge-1201-<version>.jar
+plugins {
+	id 'architectury-plugin' version "${architectury_plugin_version}"
+	id 'dev.architectury.loom' version "${loom_version}" apply false
+	id 'com.github.johnrengelman.shadow' version '8.1.1' apply false
+}
+
+architectury {
+	minecraft = rootProject.minecraft_version
+}
+
+// local.properties (not in git): machine-specific values that override gradle.properties, e.g. rtm_dir=<path>
+def localProperties = rootProject.file('local.properties')
+if (localProperties.exists()) {
+	def lp = new Properties()
+	localProperties.withInputStream { lp.load(it) }
+	lp.each { k, v -> rootProject.ext.set(k as String, v) }
+}
+
+/** the RealTrainMod:Reborn tree: -PrtmDir=<path>, else rtm_dir (relative to this folder) */
+ext.scmRtmDir = { ->
+	return rootProject.file(project.findProperty('rtmDir') ?: rootProject.property('rtm_dir'))
+}
+
+/** an RTMR file: -P<prop>=<path>, else the gradle.properties path inside the RealTrainMod:Reborn tree */
+ext.scmRtmFile = { String prop, String inRtmDir ->
+	def p = project.findProperty(prop)
+	return p ? rootProject.file(p) : new File(rootProject.scmRtmDir(), inRtmDir)
+}
+
+subprojects {
+	apply plugin: 'dev.architectury.loom'
+
+	loom {
+		silentMojangMappingsLicense()
+	}
+
+	dependencies {
+		minecraft "com.mojang:minecraft:${rootProject.minecraft_version}"
+		mappings loom.officialMojangMappings()
+	}
+}
+
+allprojects {
+	apply plugin: 'java'
+	apply plugin: 'architectury-plugin'
+
+	version = rootProject.version
+	group = rootProject.group
+
+	repositories {
+		mavenCentral()
+		maven { url "https://maven.architectury.dev/" }
+	}
+
+	tasks.withType(JavaCompile).configureEach {
+		it.options.encoding = 'UTF-8'
+		it.options.release = 17
+	}
+
+	java {
+		withSourcesJar()
+		sourceCompatibility = JavaVersion.VERSION_17
+		targetCompatibility = JavaVersion.VERSION_17
+	}
+}
