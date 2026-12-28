@@ -8,6 +8,9 @@ import jp.ngt.rtm.electric.TileEntitySignal;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.server.level.ServerChunkCache;
+import net.minecraft.server.level.TicketType;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -15,6 +18,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -33,6 +37,10 @@ public class TileEntitySignalController extends TileEntityCustom {
     private boolean reducedSpeed;
     /** server edition: one level per tick while the target is above the current level */
     private final SignalTransitionTimer riseTimer = new SignalTransitionTimer();
+    /** last signal level read per position (null value: no signal there), used while that chunk is still loading */
+    private final Map<Long, Integer> signalCache = new HashMap<>();
+    /** {@link #getSignalNoWait}: the chunk is still loading and nothing has been read there yet */
+    private static final Object NOT_READ_YET = new Object();
 
     public TileEntitySignalController(net.minecraft.core.BlockPos pos, BlockState state) {
         super(SignalControllerCore.TE_SIGNAL_CONTROLLER, pos, state);
@@ -51,14 +59,18 @@ public class TileEntitySignalController extends TileEntityCustom {
         if (!world.isClientSide) {
             int MAXSIGNALLEVEL = 6;
             List<Integer> nextSignalList = new ArrayList<>();
+            boolean nextSignalPending = false;
 
             for (BlockPos pos : this.nextSignal) {
-                Object nextSignal = this.getSignal(world, pos.X, pos.Y, pos.Z);
+                Object nextSignal = this.getSignalNoWait(world, pos.X, pos.Y, pos.Z);
+                if (nextSignal == NOT_READ_YET) nextSignalPending = true;
 
                 if (nextSignal instanceof Integer) {
                     nextSignalList.add((int) nextSignal);
                 }
             }
+            // a next signal whose chunk is still loading was never read: keep the outputs until it can be read
+            if (nextSignalPending) return;
             int nextSignalLevel = (this.last) ? 1 : nextSignalList.stream().mapToInt(v -> v).max().orElse(0);
 
             // RS入力(停止現示)
@@ -80,16 +92,16 @@ public class TileEntitySignalController extends TileEntityCustom {
             if (this.above) {
                 Integer aboveY = this.searchSignalAboveY(world);
                 if (aboveY != null) {
-                    currentSignal = getSignal(world, x, aboveY, z);
-                    if (currentSignal != null && (int) currentSignal != signalLevel)
+                    currentSignal = getSignalNoWait(world, x, aboveY, z);
+                    if (currentSignal instanceof Integer && (int) currentSignal != signalLevel)
                         setSignal(world, x, aboveY, z, signalLevel);
                 }
             }
 
             for (BlockPos pos : this.displayPos) {
                 if (!(pos.X == 0 && pos.Y == 0 && pos.Z == 0)) {
-                    currentSignal = getSignal(world, pos.X, pos.Y, pos.Z);
-                    if (currentSignal != null && (int) currentSignal != signalLevel) {
+                    currentSignal = getSignalNoWait(world, pos.X, pos.Y, pos.Z);
+                    if (currentSignal instanceof Integer && (int) currentSignal != signalLevel) {
                         setSignal(world, pos.X, pos.Y, pos.Z, signalLevel);
                     }
                 }
@@ -130,7 +142,7 @@ public class TileEntitySignalController extends TileEntityCustom {
     private void addSignalOutput(Map<String, int[]> outputs, Level world, int x, int y, int z) {
         String key = x + "," + y + "," + z;
         if (outputs.containsKey(key)) return;
-        Object level = this.getSignal(world, x, y, z);
+        Object level = this.getSignalNoWait(world, x, y, z);
         if (level instanceof Integer) {
             outputs.put(key, new int[]{x, y, z, (Integer) level});
         }
@@ -158,7 +170,36 @@ public class TileEntitySignalController extends TileEntityCustom {
         return null;
     }
 
+    /**
+     * {@link #getSignal} without making the server thread wait: hasChunk is already true while a chunk is still
+     * loading, and getBlockEntity would then block until it has loaded. While the chunk is not loaded this returns the
+     * last value read there ({@link #NOT_READ_YET} if none) and requests the chunk.
+     */
+    private Object getSignalNoWait(Level world, int x, int y, int z) {
+        if (world.isOutsideBuildHeight(y)) return null; // getBlockEntity's answer, no chunk involved
+        long key = net.minecraft.core.BlockPos.asLong(x, y, z);
+        if (!isChunkLoaded(world, x, z)) {
+            return this.signalCache.containsKey(key) ? this.signalCache.get(key) : NOT_READ_YET;
+        }
+        Object level = this.getSignal(world, x, y, z);
+        this.signalCache.put(key, level instanceof Integer ? (Integer) level : null);
+        return level;
+    }
+
+    /**
+     * whether the chunk at x, z is loaded. Adds the 1-tick ticket the blocking read added on each tick (so the chunk
+     * loads and stays loaded as before), but does not wait for the chunk to load.
+     */
+    private static boolean isChunkLoaded(Level world, int x, int z) {
+        ServerChunkCache chunkSource = (ServerChunkCache) world.getChunkSource();
+        ChunkPos chunkPos = new ChunkPos(x >> 4, z >> 4);
+        chunkSource.addRegionTicket(TicketType.UNKNOWN, chunkPos, 0, chunkPos);
+        return chunkSource.getChunkNow(chunkPos.x, chunkPos.z) != null;
+    }
+
     private void setSignal(Level world, int x, int y, int z, int level) {
+        // still loading: written on a later tick (the read before this one keeps seeing the old level)
+        if (!world.isOutsideBuildHeight(y) && !isChunkLoaded(world, x, z)) return;
         BlockEntity tileEntity = world.getBlockEntity(new net.minecraft.core.BlockPos(x, y, z));
         if (tileEntity instanceof TileEntitySignal) {
             ((TileEntitySignal) tileEntity).setElectricity(x, y, z, level);
