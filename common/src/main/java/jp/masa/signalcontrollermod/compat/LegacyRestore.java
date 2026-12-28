@@ -111,7 +111,7 @@ public final class LegacyRestore {
         }
     }
 
-    /** restores the older-format placeholder block entities of a chunk now (also tests) */
+    /** restores the older-format placeholder block entities of a chunk now */
     public static void restoreChunkNow(ServerLevel level, ChunkPos cp) {
         LevelChunk chunk = level.getChunk(cp.x, cp.z);
         List<BlockEntity> tiles = new ArrayList<>(chunk.getBlockEntities().values());

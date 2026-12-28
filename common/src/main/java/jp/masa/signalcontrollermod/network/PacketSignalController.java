@@ -95,13 +95,12 @@ public class PacketSignalController extends PacketTileEntity implements IMessage
     //ここ鯖
     @Override
     public IMessage onMessage(PacketSignalController message, MessageContext ctx) {
-        // port: 1.7.10 ran this on the network thread; 1.20.4 world access belongs to the server thread
+        // world access belongs to the server thread
         ServerPlayer player = ctx.getServerHandler().player;
         player.server.execute(() -> {
             Level world = player.level();
             BlockEntity te = message.getTileEntity(world);
-            // port: 1.7.10 cast without a check (another / no tile entity there threw and the sender was disconnected);
-            // such a packet is ignored instead
+            // the block can be gone by the time the packet arrives
             if (!(te instanceof TileEntitySignalController tile)) {
                 SignalControllerCore.LOGGER.warn("[SignalController] {} sent settings for ({}, {}, {}), which is no SignalController", player.getGameProfile().getName(), message.x, message.y, message.z);
                 return;

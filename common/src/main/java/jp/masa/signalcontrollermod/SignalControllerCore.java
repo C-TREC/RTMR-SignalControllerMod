@@ -28,7 +28,7 @@ import tw.com.c_trec.rtmr.compat.net.SimpleNetworkWrapper;
  * {@code jp.masa.signalcontrollermod.fabric.SignalControllerFabric}; Forge {@code jp.masa.signalcontrollermod.forge.SignalControllerForge}):
  * {@link #register()} = 1.7.10 preInit (block / items / block entity / tab through Architectury DeferredRegister: at
  * once on Fabric, in Forge's RegisterEvents on Forge, as RealTrainMod:Reborn's add-ons do), {@link #init()} = init
- * (config, GUI handler, network, old-world restore). Registry names follow masa300's 1.12.2 port: block / item
+ * (config, GUI handler, network, old-world restore). Registry names follow masa300's 1.12.2 version: block / item
  * signalcontrollermod:signalcontroller, item signalcontrollermod:itempossettingtool, block entity
  * signalcontrollermod:te_signalcontroller. 1.7.10 names (SignalControllerMod:ATSController,
  * SignalControllerMod:ItemPosSettingTool, tile entity TE_SignalController) are mapped by {@link LegacyRestore}.

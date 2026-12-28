@@ -15,9 +15,9 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
 /**
- * 1.7.10 ItemPosSettingTool: damage 0 = NextSignal, 1 = DisplayPos (1.20.4: the stack's "Damage" value, as the RTM
- * port keeps item metadata). Right click an RTM signal: remember its position; right click a SignalController
- * (sneaking, otherwise the block opens its GUI first, as 1.7.10): add it.
+ * Damage 0 = NextSignal, 1 = DisplayPos (the stack's "Damage" value, as RTM:Reborn keeps item metadata). Right click an
+ * RTM signal: remember its position; right click a SignalController (sneaking, otherwise the block opens its GUI first,
+ * as 1.7.10): add it.
  */
 public class ItemPosSettingTool extends Item {
     public ItemPosSettingTool() {
@@ -42,7 +42,7 @@ public class ItemPosSettingTool extends Item {
                 if (itemStack.hasTag()) {
                     CompoundTag tag = itemStack.getTag();
                     int[] pos = tag.getIntArray("pos");
-                    // port: 1.7.10 read pos[0..2] unchecked (a tagged tool without "pos" threw); nothing happens instead
+                    // a tag without a position: nothing was remembered yet
                     if (pos.length < 3) {
                         return InteractionResult.PASS;
                     }
@@ -63,7 +63,7 @@ public class ItemPosSettingTool extends Item {
                         }
                     }
                     ((TileEntitySignalController) tileEntity).sendPacketToClient();
-                    // port: 1.7.10 did not mark the chunk modified here (the change could be lost on unload); saved now
+                    // without this the change can be lost when the chunk unloads
                     tileEntity.setChanged();
                 }
             }

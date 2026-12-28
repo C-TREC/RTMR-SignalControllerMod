@@ -12,7 +12,7 @@ import java.util.Properties;
 /**
  * config/signalcontrollermod.properties (the 1.7.10 mod had no config).
  * <ul>
- *   <li>{@code stepwiseRise} (default false = original v1.4.0): the Toukou "server edition" (伺服器專用版) behaviour:
+ *   <li>{@code stepwiseRise} (default false = original v1.4.0):
  *       a falling (more restrictive) aspect is applied at once, a rising one goes up one level per tick; each output
  *       signal is written once per tick.</li>
  * </ul>
@@ -36,7 +36,7 @@ public final class SignalControllerConfig {
                 p.setProperty("stepwiseRise", "false");
                 Files.createDirectories(file.getParent());
                 try (Writer w = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
-                    p.store(w, "SignalControllerMod. stepwiseRise=true: Toukou server edition (rising aspects one level per tick)");
+                    p.store(w, "SignalControllerMod. stepwiseRise=true: rising aspects go up one level per tick");
                 }
             }
         } catch (Exception e) {

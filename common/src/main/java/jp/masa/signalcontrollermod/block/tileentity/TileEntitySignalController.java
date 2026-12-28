@@ -166,8 +166,7 @@ public class TileEntitySignalController extends TileEntityCustom {
     }
 
     /**
-     * the first RTM signal 1..32 blocks above, or null. port: 1.7.10 returned the y or 0 and used "1 <= y" as "found"
-     * (its world bottom was 0); 1.20 worlds go below 0, so "found" is kept as such.
+     * the first RTM signal 1..32 blocks above, or null (0 is a valid height, the world goes below it)
      */
     private Integer searchSignalAboveY(Level world) {
         int searchMaxCount = 32;
